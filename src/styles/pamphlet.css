@@ -1,0 +1,426 @@
+/* The pamphlet.
+ *
+ * This is the one part of the app written as plain CSS rather than Tailwind utilities, and
+ * the reason is the unit. A pamphlet is a physical object: 297mm across, folded at 148.5mm,
+ * with a 0.3mm fold rule and 16mm/13mm panel margins. In utilities that becomes
+ * `w-[148.5mm] border-l-[0.3mm] px-[13mm] py-[16mm]` the whole way down -- arbitrary-value
+ * syntax is Tailwind saying this is not what it is for. The @page rule and the
+ * screen/print divergence have no utility spelling at all.
+ *
+ * Colours still come from the tokens in index.css, so the no-hardcoded-values rule holds.
+ * Those tokens deliberately do not flip with the theme: paper is paper in dark mode.
+ *
+ * Layout, from the original template and unchanged:
+ *   Sheet 1 (outer): [ back panel | front cover ]
+ *   Sheet 2 (inner): [ order of service | obituary ]
+ * Printed duplex on one A4 landscape sheet, folded once.
+ */
+
+.pamphlet {
+  font-family: var(--font-body);
+  color: var(--color-ink);
+  /* Containing block for the off-screen spread above, so it cannot escape and overlap
+   * whatever else is on the page. */
+  position: relative;
+
+  /* Multiplies the flowing copy in the interior panels, so an obituary the family will not
+   * cut can still be made to fit. Set per pamphlet from pamphlets.text_scale, clamped to
+   * 0.8-1.15 by both the column and resolvePamphletData.
+   *
+   * Display type -- the cover name, the panel titles -- is deliberately left out. Shrinking
+   * the name of the deceased to win three lines of obituary is the wrong trade, and the
+   * cover is never the panel that overflows. */
+  --pamphlet-text: 1;
+}
+
+/* --- Sheet: two A5 panels side by side = one A4 landscape --- */
+.pamphlet-spread {
+  display: flex;
+  width: 297mm;
+  height: 210mm;
+  background: var(--color-paper);
+}
+
+/* Only the chosen sheet is on screen; print always emits both.
+ *
+ * Taken out of flow and made invisible rather than `display: none`, because display:none
+ * elements have no layout at all -- their scrollHeight is 0 -- and usePanelOverflow reads
+ * scrollHeight on the two interior panels to warn that an obituary will be clipped at
+ * print. With display:none those panels only measured while the operator happened to have
+ * the preview toggled to Inside, which is never on load. visibility:hidden keeps the
+ * layout, so the warning is truthful whichever side is showing. */
+.pamphlet-spread[data-visible='false'] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.pamphlet-panel {
+  width: 148.5mm;
+  height: 210mm;
+  box-sizing: border-box;
+  /* Content that outgrows its panel is clipped here rather than spilling across the fold
+   * and over the neighbouring panel. Two things follow: the printed sheet can never show
+   * half a paragraph lying across the crease, and scrollHeight becomes a truthful measure
+   * of the overflow -- which is what usePanelOverflow reads to warn before it prints. */
+  overflow: hidden;
+  padding: 16mm 13mm;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--color-paper);
+}
+
+/* The fold guide. On screen it shows you where the crease lands; on paper it would print
+ * as a visible dashed line down the middle of the finished pamphlet, so print drops it. */
+.pamphlet-panel + .pamphlet-panel {
+  border-left: 0.3mm dashed var(--color-paper-fold);
+}
+
+.pamphlet-hairline {
+  width: 100%;
+  height: 1px;
+  background: var(--color-gold);
+  opacity: 0.6;
+  margin: 6mm 0;
+}
+
+.pamphlet-eyebrow {
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-sage-deep);
+  margin: 0 0 3mm 0;
+}
+
+/* Unset fields. The original template merged a fictional memorial in as a fallback, so a
+ * blank field printed a stranger's obituary. Now blank is blank -- and in the editor it is
+ * marked, so nobody sends a half-filled pamphlet to the printer by accident. This class is
+ * screen-only: it leaves no trace on paper. */
+.pamphlet-unset {
+  display: inline-block;
+  min-width: 18mm;
+  border-bottom: 0.3mm dotted var(--color-paper-fold);
+  color: transparent;
+}
+
+/* ---------- FRONT COVER ---------- */
+.pamphlet-cover {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.pamphlet-cover-photo {
+  width: 62mm;
+  height: 62mm;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 0.6mm solid var(--color-gold);
+  margin-bottom: 8mm;
+  background: var(--color-paper-shade);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+/* object-fit: cover IS the crop -- centred, non-destructive, applied at render. It is why
+ * the builder has no cropping tool. */
+.pamphlet-cover-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pamphlet-cover-photo span {
+  font-size: 11px;
+  color: var(--color-ink-soft);
+  letter-spacing: 0.08em;
+}
+.pamphlet-cover-name {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 30px;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+  margin: 0 0 4mm 0;
+}
+.pamphlet-cover-dates {
+  font-size: 13px;
+  color: var(--color-ink-soft);
+  letter-spacing: 0.05em;
+  margin-bottom: 6mm;
+}
+.pamphlet-in-memory {
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-sage-deep);
+  margin-bottom: 3mm;
+}
+
+/* ---------- BACK PANEL ---------- */
+.pamphlet-back {
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+}
+.pamphlet-verse-block {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.pamphlet-verse {
+  font-style: italic;
+  font-size: calc(14.5px * var(--pamphlet-text));
+  line-height: 1.7;
+  max-width: 95mm;
+  margin: 6mm 0 3mm 0;
+}
+.pamphlet-verse-attribution {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--color-ink-soft);
+}
+.pamphlet-thanks {
+  font-size: calc(11.5px * var(--pamphlet-text));
+  line-height: 1.6;
+  color: var(--color-ink-soft);
+  max-width: 100mm;
+  margin-top: auto;
+}
+.pamphlet-signature {
+  font-family: var(--font-display);
+  font-size: 15px;
+  margin-top: 4mm;
+  color: var(--color-sage-deep);
+}
+
+/* ---------- INSIDE LEFT: ORDER OF SERVICE ---------- */
+.pamphlet-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--color-sage-deep);
+  margin: 0 0 1mm 0;
+}
+.pamphlet-order {
+  list-style: none;
+  margin: 4mm 0 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5mm;
+}
+.pamphlet-order li {
+  display: flex;
+  gap: 5mm;
+}
+.pamphlet-order-time {
+  font-size: calc(11px * var(--pamphlet-text));
+  color: var(--color-gold);
+  letter-spacing: 0.05em;
+  min-width: 13mm;
+  padding-top: 1px;
+  /* Tabular figures so the times form a column rather than a ragged edge. */
+  font-variant-numeric: tabular-nums;
+}
+.pamphlet-order-title {
+  font-size: calc(13.5px * var(--pamphlet-text));
+  margin: 0;
+}
+.pamphlet-order-performer {
+  font-size: calc(11px * var(--pamphlet-text));
+  font-style: italic;
+  color: var(--color-ink-soft);
+  margin: 0.5mm 0 0 0;
+}
+.pamphlet-meta {
+  margin-top: auto;
+  padding-top: 6mm;
+  border-top: 0.3mm solid var(--color-paper-rule);
+  font-size: calc(11px * var(--pamphlet-text));
+  line-height: 1.7;
+  color: var(--color-ink-soft);
+}
+
+/* ---------- INSIDE RIGHT: OBITUARY ---------- */
+.pamphlet-obituary-name {
+  font-family: var(--font-display);
+  font-size: 22px;
+  margin: 0 0 4mm 0;
+}
+.pamphlet-obituary p {
+  font-size: calc(12.5px * var(--pamphlet-text));
+  line-height: 1.75;
+  margin: 0 0 4mm 0;
+  text-align: justify;
+}
+.pamphlet-family-message {
+  margin-top: auto;
+  font-size: calc(11.5px * var(--pamphlet-text));
+  font-style: italic;
+  line-height: 1.6;
+  color: var(--color-sage-deep);
+  border-top: 0.3mm solid var(--color-paper-rule);
+  padding-top: 5mm;
+}
+
+/* ---------- SCREEN SCALING ---------- */
+/* The sheet is a fixed 297mm wide, so the preview scales it to whatever space the pane
+ * has rather than letting it overflow. PamphletPreview measures and sets --pamphlet-scale;
+ * the wrapper reserves the scaled height, because a transform does not affect layout. */
+.pamphlet-scale {
+  transform: scale(var(--pamphlet-scale, 1));
+  transform-origin: top left;
+}
+
+/* ---------- FLIP ---------- */
+/* The sheet is one piece of paper, so seeing the other side means turning it over rather
+ * than sliding a new panel in. The two faces are two ClassicBifold instances -- one showing
+ * the outer spread, one the inner -- stacked and counter-rotated, which is why the template
+ * itself needs no notion of a flip. Shared by the inline preview and the full-screen one. */
+.pamphlet-flip-scene {
+  perspective: 2400px;
+}
+.pamphlet-flip-card {
+  position: relative;
+  transform-style: preserve-3d;
+}
+.pamphlet-flip-face {
+  backface-visibility: hidden;
+  /* Both faces occupy the same box; the card takes its size from the front one. */
+  position: absolute;
+  inset: 0;
+}
+.pamphlet-flip-face:first-child {
+  position: relative;
+}
+.pamphlet-flip-back {
+  transform: rotateY(180deg);
+}
+
+/* ---------- PDF EXPORT ---------- */
+/* The unscaled 1:1 pamphlet the PDF export photographs, mounted only while an export runs.
+ *
+ * A zero-size clipping box rather than display:none or visibility:hidden -- both of those
+ * leave html2canvas nothing to render -- and rather than parking it off the left edge of the
+ * page, which puts the capture at negative coordinates. position:absolute so the moment it
+ * is mounted it does not open a gap in the toolbar it sits in. */
+.pamphlet-export {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* Both sides of the sheet go into the PDF, so both spreads must be in flow and visible here.
+ * On screen only the chosen one is, and the other is parked on top of it. */
+.pamphlet-export .pamphlet-spread[data-visible='false'] {
+  position: static;
+  visibility: visible;
+}
+
+/* ---------- PRINT ---------- */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 0;
+  }
+
+  /* Everything that is not the pamphlet -- sidebar, header, the editor form, buttons --
+     is hidden by this one rule in index.css's print block; here we undo the preview's
+     screen-only scaling so the sheet prints at its true physical size. */
+  .pamphlet-scale {
+    transform: none;
+    height: auto !important;
+    width: auto !important;
+  }
+
+  /* The frame around the preview, which is where the scaled height and the overflow
+     actually live -- resetting .pamphlet-scale alone left a ~490px clipping box around a
+     210mm sheet, and the printed page came out cut off at the on-screen preview height.
+     The sticky reset matters for the same reason: position:sticky establishes a containing
+     block, which is what put the clipping frame between .pamphlet and its ancestor. */
+  .pamphlet-frame {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  /* The preview pane is `lg:sticky` on screen, and sticky establishes a containing block.
+     That is what put the clipping frame between .pamphlet and its ancestor -- and it would
+     also anchor the absolutely positioned sheet to the top of the preview column rather
+     than the top of the page, printing it indented by the sidebar. Reset the pane, not its
+     descendants: `.pamphlet-frame *` would also flatten .pamphlet itself, whose
+     position:absolute is exactly what lifts the sheet clear of the hidden chrome. */
+  .pamphlet-preview {
+    position: static !important;
+  }
+
+  /* Both sheets have to be back in flow to print in sequence. */
+  .pamphlet-spread[data-visible='false'] {
+    position: static;
+    visibility: visible;
+  }
+
+  /* The full-screen dialog keeps the inline preview mounted behind it, so printing with it
+     open would put its .pamphlet roots on the page too, all absolutely positioned at 0,0 and
+     all made visible by index.css's print block. The inline preview is the canonical one;
+     this one is a viewer. */
+  .pamphlet-fullscreen {
+    display: none !important;
+  }
+
+  /* Same reasoning for the export copy, on the off-chance a print is started mid-export. */
+  .pamphlet-export {
+    display: none !important;
+  }
+
+  /* The flip is a screen affordance. Each face carries a whole pamphlet, and a whole
+   * pamphlet already emits both spreads -- the two faces are the two sides of one sheet on
+   * screen, not two sheets to print. Emitting both would run the whole pamphlet twice, so
+   * the front face is the one that goes to paper. */
+  .pamphlet-flip-back {
+    display: none !important;
+  }
+  /* What is left has to lie flat at its true size. The rotation and the on-screen card
+   * dimensions are inline styles motion writes, hence the !important on both. */
+  .pamphlet-flip-card {
+    transform: none !important;
+    transform-style: flat;
+    width: auto !important;
+    height: auto !important;
+  }
+  .pamphlet-flip-face,
+  .pamphlet-flip-face:first-child {
+    position: static;
+    backface-visibility: visible;
+  }
+
+  /* Both sheets print regardless of which one the toggle is showing: they are the two
+     sides of one piece of paper, and a duplex printer needs both. */
+  .pamphlet-spread {
+    display: flex !important;
+    box-shadow: none;
+    page-break-after: always;
+    break-after: page;
+  }
+  .pamphlet-spread:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  /* The crease is a screen aid. Printed, it is a dashed line down the finished pamphlet. */
+  .pamphlet-panel + .pamphlet-panel {
+    border-left: none;
+  }
+
+  /* Unset fields leave nothing on paper -- no dotted rule, no gap where a word should be. */
+  .pamphlet-unset {
+    display: none;
+  }
+}
